@@ -258,10 +258,18 @@ end
 -- 마법부여(마력 추출)를 배운 캐릭터에서만 애드온 기능이 켜짐
 -- 배우지 않은 캐릭터: 테두리, 툴팁 줄, 가방 버튼, 경매장 체크박스, 단축키 추출 모두 꺼짐
 -- 나중에 마법부여를 배우면 자동으로 켜짐 (켜고 끄는 버튼 없음)
+-- (1.4.0) 비서에서 끄면(DH.companionOff) 마법부여가 없는 것과 똑같이 모든 기능이 쉽니다. 코어가 없으면 항상 nil.
 function DH:IsActive()
+    if DH.companionOff then return false end
     if not DH.Engine then return false end
     local p = DH.Engine:GetPlayerStatus()
     return p and p.knowsDE == true
+end
+
+-- (1.4.0) 꺼진 이유 안내 글
+function DH:OffText()
+    if DH.companionOff then return "아제로스 비서에서 꺼 두었습니다. /비서 창에서 [켜기]를 누르면 다시 켜집니다." end
+    return "마법부여를 배우지 않은 캐릭터라 꺼져 있습니다. 마법부여를 배우면 자동으로 켜집니다."
 end
 
 function API.ModifierDown(mod)
@@ -350,7 +358,7 @@ SlashCmdList["DISENCHANTHELPER"] = function(input)
     cmd = (cmd or ""):lower()
 
     if not DH:IsActive() and cmd ~= "진단" and cmd ~= "diag" and cmd ~= "오류" and cmd ~= "error" then
-        DH:Print("마법부여를 배우지 않은 캐릭터라 꺼져 있습니다. 마법부여를 배우면 자동으로 켜집니다.")
+        DH:Print(DH:OffText())
         return
     end
     if cmd == "" then
@@ -506,7 +514,7 @@ function DH:BuildDiagnostics()
     if DH.Bags then add("가방 프레임 연결", DH.Bags:GetHookSummary()) end
     if DH.AH then add("경매장 필터", DH.AH:GetStatusText()) end
     if DH.Prefetch then add("사전 확인", DH.Prefetch:GetStatusText()) end
-    add("동작 상태", DH:IsActive() and "켜짐" or "꺼짐 (마법부여 미습득)")
+    add("동작 상태", DH:IsActive() and "켜짐" or (DH.companionOff and "꺼짐 (비서에서 끔)" or "꺼짐 (마법부여 미습득)"))
     add("조합키", DH.db and DH.db.modifier)
     add("오류 수", #DH.errors)
     return table.concat(lines, "\n")
