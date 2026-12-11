@@ -39,6 +39,17 @@ local function statusLines()
     return { string.format("마력 추출 도우미 %s: 추출 제외 아이템 %d개", version(), n) }
 end
 
+-- (1.3.0) 비서 창(코어 0.2.0): [열기] = 일괄 추출 창(/dh 와 같음). 마법부여가 없으면 /dh 와 같은 안내만.
+--   일괄 추출 창에는 보안 시전 단추가 있어 전투 중에는 열지 않습니다(openInCombat = false, 코어가 안내).
+local function openMain()
+    if type(NS) ~= "table" then return end
+    if NS.IsActive and not NS:IsActive() then
+        if NS.Print then NS:Print("마법부여를 배우지 않은 캐릭터라 꺼져 있습니다. 마법부여를 배우면 자동으로 켜집니다.") end
+        return
+    end
+    if NS.UI and NS.UI.ToggleBatchWindow then NS.UI:ToggleBatchWindow() end
+end
+
 local function connect()
     local ac = core()
     if not ac then return end
@@ -47,6 +58,9 @@ local function connect()
         kind = "option",
         addon = ADDON,
         toggle = false, -- 끄기 미지원: 설정 창에 [항상] (코어 0.1.4)
+        open = openMain, -- (1.3.0) 코어 0.2.0 비서 창 [열기]. 옛 코어는 이 칸을 무시
+        openInCombat = false,
+        slash = "/dh, /마추",
     })
     if type(ac.AddStatus) == "function" then pcall(ac.AddStatus, ADDON, statusLines, 83) end
 end

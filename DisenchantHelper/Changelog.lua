@@ -2,6 +2,9 @@
 if not SangsuPack or not SangsuPack.RegisterChangelog then return end
 
 SangsuPack:RegisterChangelog("DisenchantHelper", {
+  { ver = "1.3.0",
+    "아제로스 비서 창(/비서)의 마력 추출 도우미 카드에서 [열기]로 일괄 추출 창을 열 수 있습니다(비서 0.2.0 이상). 전투 중에는 열지 않습니다.",
+  },
   { ver = "1.2.0",
     "아제로스 비서(AzerothCompanion)가 설치되어 있으면 /비서 화면에 추출 제외 아이템 수가 한 줄 나오고, 비서 모듈 목록에 붙습니다. 이 애드온의 기능은 그대로입니다.",
     "비서가 없으면 지금과 똑같이 혼자 동작합니다.",
