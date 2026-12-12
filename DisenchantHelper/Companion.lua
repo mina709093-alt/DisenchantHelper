@@ -6,6 +6,7 @@
 --     코어가 없으면 끌 방법이 없으니 항상 켜져 있습니다.
 --   · 코어는 PLAYER_LOGIN 때 찾습니다(로드 순서에 기대지 않음). 상태 줄은 저장 자료를 읽기만 합니다.
 --   · 새 전역·새 저장 칸은 만들지 않습니다. 모든 코어 호출은 pcall.
+--   · (1.5.0) 코어 0.4.1+면 아이템 › 마력 추출 페이지도 등록합니다(MainPage.lua, 선택 목록만).
 local ADDON, NS = ...
 
 local function core()
@@ -83,6 +84,8 @@ local function connect()
         if okE and on == false then setOff(true) end
     end
     if type(ac.AddStatus) == "function" then pcall(ac.AddStatus, ADDON, statusLines, 83) end
+    -- (1.5.0) 코어 0.4.1+: 아이템 › 마력 추출 페이지(선택 목록만, 추출 단추는 일괄 추출 창). MainPage.lua
+    if type(NS) == "table" and NS.MainPage and NS.MainPage.Register then pcall(NS.MainPage.Register) end
 end
 
 local ev = CreateFrame("Frame")

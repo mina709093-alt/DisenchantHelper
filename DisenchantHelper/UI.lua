@@ -9,7 +9,7 @@ DH.UI = UI
 
 local ROWS = 8
 local ROW_H = 26
-local WIN_W, WIN_H = 270, 420
+local WIN_W, WIN_H = 300, 442
 
 -- 가방 프레임이 하나라도 열려 있는지
 local function AnyBagShown()
@@ -26,13 +26,28 @@ end
 ---------------------------------------------------------------------------
 local function CreateCastButton(parent)
     local b = CreateFrame("Button", "DisenchantHelperBatchCastButton", parent,
-        "SecureActionButtonTemplate,UIPanelButtonTemplate")
-    b:SetSize(WIN_W - 24, 28)
-    b:SetText("선택 아이템 추출")
+        "SecureActionButtonTemplate")
+    b:SetSize(WIN_W - 28, 32)
+    -- (1.7.0) 공통 주 단추(청록) 모양. 보안 단추라 S.NewButton을 쓰지 않고 같은 색만 입힘
+    local S = DH.Skin
+    local T = S.T
+    b.cBg = b:CreateTexture(nil, "BACKGROUND")
+    b.cBg:SetAllPoints(b)
+    b.cText = S.Text(b, true, S.TYPE.body, T.accentInk)
+    b.cText:SetPoint("CENTER", b, "CENTER", 0, 0)
+    b.cText:SetText("선택 아이템 추출")
+    b.cEdge = S.Edge(b, T.accent, 1)
+    function b.Paint(self, on, hover)
+        S.Solid(self.cBg, on and T.accentDeep or T.bg3, (on and hover) and 0.85 or 1)
+        S.Ink(self.cText, on and T.accentInk or T.muted)
+        self.cEdge:Color(on and T.accent or T.lineStrong, 1)
+    end
+    b:Paint(false)
     b:RegisterForClicks("LeftButtonUp", "LeftButtonDown")
     b:SetScript("PreClick", function(self) DH.Batch:PrepareSecureButton(self) end)
     b:SetScript("PostClick", function(self) DH.Batch:OnSecureButtonPostClick(self) end)
     b:SetScript("OnEnter", function(self)
+        self:Paint(self:IsEnabled(), true)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:AddLine("선택 아이템 추출", 1, 0.82, 0)
         GameTooltip:AddLine("누를 때마다 선택된 아이템을 1개씩 순서대로 마력 추출합니다.", 1, 1, 1, true)
@@ -40,7 +55,7 @@ local function CreateCastButton(parent)
         GameTooltip:AddLine("단축키 지정: 게임 메뉴 > 설정 > 단축키 > 애드온 > 마력 추출 도우미", 0.4, 0.8, 1, true)
         GameTooltip:Show()
     end)
-    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:SetScript("OnLeave", function(self) self:Paint(self:IsEnabled()); GameTooltip:Hide() end)
     return b
 end
 
@@ -58,43 +73,44 @@ local function SetItemTooltip(owner, e)
 end
 
 local function CreateRow(parent, i)
+    local S = DH.Skin
+    local T = S.T
     local row = CreateFrame("Button", nil, parent)
-    row:SetSize(WIN_W - 30, ROW_H - 2)
+    row:SetSize(WIN_W - 36, ROW_H - 2)
     row:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -(i - 1) * ROW_H)
 
     local hl = row:CreateTexture(nil, "HIGHLIGHT")
     hl:SetAllPoints()
-    hl:SetColorTexture(1, 1, 1, 0.08)
+    S.Solid(hl, T.bg4, 1)
+    row.bar = row:CreateTexture(nil, "ARTWORK")   -- 다음 추출 대상 표시(왼쪽 청록 막대)
+    row.bar:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
+    row.bar:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
+    row.bar:SetWidth(2)
+    S.Solid(row.bar, T.accent, 1)
 
     row.icon = row:CreateTexture(nil, "ARTWORK")
-    row.icon:SetSize(ROW_H - 4, ROW_H - 4)
-    row.icon:SetPoint("LEFT", 2, 0)
+    row.icon:SetSize(ROW_H - 6, ROW_H - 6)
+    row.icon:SetPoint("LEFT", 6, 0)
 
-    row.remove = CreateFrame("Button", nil, row)
-    row.remove:SetSize(16, 16)
+    row.remove = S.IconButton(row, "×", function() if row.entry then DH.Batch:RemoveEntry(row.entry) end end, 20)
     row.remove:SetPoint("RIGHT", -2, 0)
-    row.remove:SetNormalTexture("Interface\\Buttons\\UI-StopButton")
-    row.remove:SetHighlightTexture("Interface\\Buttons\\UI-StopButton", "ADD")
-    row.remove:SetScript("OnClick", function() if row.entry then DH.Batch:RemoveEntry(row.entry) end end)
-    row.remove:SetScript("OnEnter", function(self)
+    row.remove:HookScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText("선택 해제")
         GameTooltip:Show()
     end)
-    row.remove:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    row.remove:HookScript("OnLeave", function() GameTooltip:Hide() end)
 
-    row.count = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    row.count = S.Text(row, false, S.TYPE.caption, T.text2)
     row.count:SetPoint("RIGHT", row.remove, "LEFT", -6, 0)
+    row.mark = S.Text(row, false, S.TYPE.caption, T.accentText)
+    row.mark:SetPoint("RIGHT", row.count, "LEFT", -6, 0)
 
-    row.name = row:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+    row.name = S.Text(row, false, S.TYPE.bodyS, T.text)
     row.name:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
-    row.name:SetPoint("RIGHT", row.count, "LEFT", -4, 0)
+    row.name:SetPoint("RIGHT", row.mark, "LEFT", -4, 0)
     row.name:SetJustifyH("LEFT")
     row.name:SetWordWrap(false)
-
-    row.mark = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    row.mark:SetPoint("BOTTOMLEFT", row.icon, "BOTTOMLEFT", 1, 1)
-    row.mark:SetText("|cff66ccff다음|r")
 
     row:SetScript("OnEnter", function(self) if self.entry then SetItemTooltip(self, self.entry) end end)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -103,7 +119,9 @@ end
 
 function UI:CreateBatchWindow()
     if self.window then return end
-    local f = CreateFrame("Frame", "DisenchantHelperBatchFrame", UIParent, "BasicFrameTemplateWithInset")
+    local S = DH.Skin
+    local T = S.T
+    local f = CreateFrame("Frame", "DisenchantHelperBatchFrame", UIParent)
     f:SetSize(WIN_W, WIN_H)
     f:SetFrameStrata("HIGH")
     f:SetClampedToScreen(true)
@@ -118,44 +136,27 @@ function UI:CreateBatchWindow()
     end)
     f:Hide()
 
-    local title = f.TitleText or f.title
-    if not title then
-        title = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        title:SetPoint("TOP", 0, -5)
-    end
-    title:SetText("일괄 추출")
+    -- (1.7.0) 공통 작은 창 모양: 머리 띠 + 목록 카드 + 진행 카드 + 단추
+    f.head = S.MiniHead(f, "일괄 추출", 15)
+    local close = S.IconButton(f, "×", function() if not InCombatLockdown() then f:Hide() end end)
+    close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -8, -8)
 
-    local help = f:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-    help:SetPoint("TOPLEFT", 14, -30)
-    help:SetPoint("TOPRIGHT", -14, -30)
-    help:SetJustifyH("LEFT")
-    help:SetText("가방의 보라 테두리 아이템을 클릭하면 선택됩니다.\n선택된 아이템은 파란 테두리로 표시됩니다.")
-
-    -- 목록 영역
-    local listBg = CreateFrame("Frame", nil, f, "BackdropTemplate")
-    listBg:SetPoint("TOPLEFT", 10, -62)
-    listBg:SetSize(WIN_W - 20, ROWS * ROW_H + 8)
-    if listBg.SetBackdrop then
-        listBg:SetBackdrop({
-            bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
-            edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-            tile = true, tileSize = 16, edgeSize = 12,
-            insets = { left = 3, right = 3, top = 3, bottom = 3 },
-        })
-        listBg:SetBackdropColor(0, 0, 0, 0.5)
-        listBg:SetBackdropBorderColor(0.5, 0.5, 0.5, 0.8)
-    end
-
+    -- 목록 카드
+    local listBg = S.Card(f, WIN_W - 28, ROWS * ROW_H + 28)
+    listBg:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -48)
     local content = CreateFrame("Frame", nil, listBg)
-    content:SetPoint("TOPLEFT", 5, -4)
-    content:SetSize(WIN_W - 30, ROWS * ROW_H)
+    content:SetPoint("TOPLEFT", 4, -4)
+    content:SetSize(WIN_W - 36, ROWS * ROW_H)
     f.rows = {}
     for i = 1, ROWS do f.rows[i] = CreateRow(content, i) end
     f.offset = 0
 
-    local empty = listBg:CreateFontString(nil, "ARTWORK", "GameFontDisable")
+    local empty = S.Text(listBg, false, S.TYPE.bodyS, T.text2)
     empty:SetPoint("CENTER")
-    empty:SetText("선택된 아이템이 없습니다")
+    empty:SetWidth(WIN_W - 60)
+    empty:SetJustifyH("CENTER")
+    pcall(empty.SetSpacing, empty, 4)
+    empty:SetText("선택된 아이템이 없습니다.\n가방의 보라 테두리 아이템을 클릭하면\n선택되고 파란 테두리로 바뀝니다.")
     f.empty = empty
 
     listBg:EnableMouseWheel(true)
@@ -165,37 +166,35 @@ function UI:CreateBatchWindow()
         UI:RefreshBatchWindow()
     end)
 
-    f.pageText = f:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-    f.pageText:SetPoint("TOPRIGHT", listBg, "BOTTOMRIGHT", -4, -2)
+    f.countText = S.Text(listBg, false, S.TYPE.caption, T.text2)
+    f.countText:SetPoint("BOTTOMLEFT", listBg, "BOTTOMLEFT", 10, 7)
+    f.pageText = S.Text(listBg, false, S.TYPE.caption, T.text2)
+    f.pageText:SetPoint("BOTTOMRIGHT", listBg, "BOTTOMRIGHT", -10, 7)
 
-    -- 수량 / 상태
-    f.countText = f:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    f.countText:SetPoint("TOPLEFT", listBg, "BOTTOMLEFT", 4, -16)
-
-    f.remainText = f:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-    f.remainText:SetPoint("TOPLEFT", f.countText, "BOTTOMLEFT", 0, -4)
-
-    f.statusText = f:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-    f.statusText:SetPoint("TOPLEFT", f.remainText, "BOTTOMLEFT", 0, -4)
-    f.statusText:SetWidth(WIN_W - 28)
+    -- 진행 카드
+    f.panel = S.Panel(f, true)
+    f.panel:Place(14, -292, WIN_W - 28, 62)
+    f.statusText = S.Text(f, false, S.TYPE.bodyS, T.text)
+    f.statusText:SetPoint("TOPLEFT", f, "TOPLEFT", 26, -299)
+    f.statusText:SetWidth(WIN_W - 50)
     f.statusText:SetJustifyH("LEFT")
     f.statusText:SetWordWrap(true)
+    pcall(f.statusText.SetMaxLines, f.statusText, 2)
+    f.remainText = S.Text(f, false, S.TYPE.caption, T.text2)
+    f.remainText:SetPoint("TOPLEFT", f, "TOPLEFT", 26, -335)
 
     -- 버튼
-    local selAll = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    selAll:SetSize((WIN_W - 30) / 2, 22)
-    selAll:SetPoint("BOTTOMLEFT", 12, 48)
-    selAll:SetText("추출 가능 전체 선택")
+    local bw = math.floor((WIN_W - 28 - 6) / 2)
+    local selAll = S.NewButton(f, "추출 가능 전체 선택", "secondary", bw, 28)
+    selAll:SetPoint("BOTTOMLEFT", 14, 50)
     selAll:SetScript("OnClick", function() DH.Batch:SelectAll() end)
 
-    local clear = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    clear:SetSize((WIN_W - 30) / 2, 22)
+    local clear = S.NewButton(f, "전체 선택 해제", "secondary", bw, 28)
     clear:SetPoint("LEFT", selAll, "RIGHT", 6, 0)
-    clear:SetText("전체 선택 해제")
     clear:SetScript("OnClick", function() DH.Batch:ClearAll() end)
 
     local cast = CreateCastButton(f)
-    cast:SetPoint("BOTTOM", 0, 14)
+    cast:SetPoint("BOTTOM", 0, 12)
     f.cast = cast
 
     f:SetScript("OnShow", function()
@@ -253,7 +252,8 @@ function UI:RefreshBatchWindow()
             row.name:SetText(e.name)
             row.name:SetTextColor(r, g, b)
             row.count:SetText((e.count or 1) .. "개")
-            row.mark:SetShown(e == nextE)
+            row.mark:SetText(e == nextE and "다음" or "")
+            row.bar:SetShown(e == nextE)
             row:Show()
         else
             row.entry = nil
@@ -262,14 +262,15 @@ function UI:RefreshBatchWindow()
     end
     f.empty:SetShown(n == 0)
     if n > ROWS then
-        f.pageText:SetText(string.format("%d-%d / %d  (마우스 휠로 이동)", f.offset + 1, math.min(n, f.offset + ROWS), n))
+        f.pageText:SetText(string.format("%d-%d / %d (휠로 이동)", f.offset + 1, math.min(n, f.offset + ROWS), n))
     else
         f.pageText:SetText("")
     end
-    f.countText:SetText("선택된 아이템: |cffffffff" .. n .. "개|r")
-    f.remainText:SetText(string.format("남은 아이템: |cffffffff%d개|r    추출 완료: |cff33ff33%d개|r", n, DH.Batch.completed))
+    f.countText:SetText(n > 0 and ("선택 " .. n .. "개") or "")
+    f.remainText:SetText(string.format("남은 아이템 %d개 · 추출 완료 |cff8fd3c1%d개|r", n, DH.Batch.completed))
     f.statusText:SetText(DH.Batch:GetStatusText())
     f.cast:SetEnabled(n > 0)
+    f.cast:Paint(n > 0)
 end
 
 function UI:ToggleBatchWindow()
@@ -363,33 +364,40 @@ end
 ---------------------------------------------------------------------------
 function UI:ShowCopyBox(titleText, text)
     if not self.copy then
-        local f = CreateFrame("Frame", "DisenchantHelperCopyFrame", UIParent, "BasicFrameTemplateWithInset")
+        local S = DH.Skin
+        local f = CreateFrame("Frame", "DisenchantHelperCopyFrame", UIParent)
         f:SetSize(460, 320)
         f:SetPoint("CENTER")
         f:SetFrameStrata("DIALOG")
         f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
         f:SetScript("OnDragStart", f.StartMoving)
         f:SetScript("OnDragStop", f.StopMovingOrSizing)
+        -- (1.7.1) 공통 머리 띠 + 글 카드 하나
+        f.head = S.MiniHead(f, "", 15)
+        f.panel = S.Panel(f)
+        f.panel:Place(14, -48, 432, 258)
+        local x = S.IconButton(f, "×", function() f:Hide() end)
+        x:SetPoint("TOPRIGHT", f, "TOPRIGHT", -8, -8)
+        local hint = S.Text(f, false, S.TYPE.caption, S.T.text2)
+        hint:SetPoint("TOPLEFT", f, "TOPLEFT", 26, -58)
+        hint:SetText("Ctrl+A 로 전체 선택, Ctrl+C 로 복사해서 전달해 주세요.")
         local sf = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
-        sf:SetPoint("TOPLEFT", 12, -32)
-        sf:SetPoint("BOTTOMRIGHT", -30, 40)
+        sf:SetPoint("TOPLEFT", 26, -80)
+        sf:SetPoint("BOTTOMRIGHT", -44, 22)
         local eb = CreateFrame("EditBox", nil, sf)
         eb:SetMultiLine(true)
         eb:SetFontObject("ChatFontNormal")
-        eb:SetWidth(410)
+        eb:SetWidth(384)
+        eb:SetTextColor(S.T.text[1], S.T.text[2], S.T.text[3])
         eb:SetAutoFocus(false)
         eb:SetScript("OnEscapePressed", function() f:Hide() end)
         sf:SetScrollChild(eb)
-        local hint = f:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-        hint:SetPoint("BOTTOMLEFT", 14, 16)
-        hint:SetText("Ctrl+A 로 전체 선택, Ctrl+C 로 복사해서 전달해 주세요.")
         f.eb = eb
         self.copy = f
         tinsert(UISpecialFrames, "DisenchantHelperCopyFrame")
     end
     local f = self.copy
-    local title = f.TitleText or f.title
-    if title then title:SetText(titleText) end
+    f.head.title:SetText(titleText or "")
     f.eb:SetText(text or "")
     f:Show()
     f.eb:SetFocus()
